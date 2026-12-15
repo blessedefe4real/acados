@@ -1714,7 +1714,7 @@ class AcadosOcpSolver:
             - stat_m: number of rows in statistics matrix
             - stat_n: number of columns in statistics matrix
             - residuals: residuals of current iterate
-            - alpha: step sizes of SQP iterations
+            - alpha: step sizes of SQP iterations, available for SQP and SQP_WITH_FEASIBLE_QP
         """
 
         if field_ == "time_solution_sens_lin":
@@ -1817,8 +1817,10 @@ class AcadosOcpSolver:
             full_stats = self.get_stats('statistics')
             if self.ocp.solver_options.nlp_solver_type == 'SQP':
                 return full_stats[7, :]
-            else: # self.ocp.solver_options.nlp_solver_type == 'SQP_RTI':
-                raise ValueError("alpha values are not available for SQP_RTI")
+            elif self.ocp.solver_options.nlp_solver_type == 'SQP_WITH_FEASIBLE_QP':
+                return full_stats[11, :]
+            else:
+                raise ValueError(f"alpha values are not available for {self.ocp.solver_options.nlp_solver_type}.")
 
         elif field_ == 'residuals':
             return self.get_residuals()
@@ -2493,7 +2495,7 @@ class AcadosOcpSolver:
                 'globalization_funnel_init_upper_bound', 'globalization_funnel_sufficient_decrease_factor',
                 'globalization_funnel_kappa', 'globalization_funnel_fraction_switching_condition',
                 'globalization_funnel_initial_penalty_parameter', 'globalization_funnel_init_increase_factor',
-                'anderson_activation_threshold',
+                'force_full_step', 'anderson_activation_threshold',
                 'levenberg_marquardt', 'with_adaptive_levenberg_marquardt',
                 'adaptive_levenberg_marquardt_lam', 'adaptive_levenberg_marquardt_mu_min', 'adaptive_levenberg_marquardt_mu0',
                 'tau_min',
@@ -2515,6 +2517,7 @@ class AcadosOcpSolver:
             - qp_t0_init: for HPIPM QP solvers: initialization scheme, see `AcadosOcpOptions.qp_solver_t0_init`
             - warm_start_first_qp: indicates if first QP in SQP is warm_started
             - warm_start_first_qp_from_nlp: indicates if first QP in SQP is initialized from the NLP iterate, see `AcadosOcpOptions.nlp_solver_warm_start_first_qp_from_nlp`
+            - force_full_step: bool, if True globalization is bypassed and the full step is always taken, not supported for DDP and SQP_RTI, see :py:attr:`~acados_template.acados_ocp_options.AcadosOcpOptions.force_full_step`
             - rti_phase: 0: PREPARATION_AND_FEEDBACK, 1: PREPARATION, 2: FEEDBACK; only support for nlp_solver = 'SQP_RTI'.
               Between the preparation and the feedback phase, the bounds (in particular on the initial state) and
               yref of LINEAR_LS and NONLINEAR_LS costs can be changed and are taken into account in the feedback phase.
@@ -2563,7 +2566,7 @@ class AcadosOcpSolver:
                          'qp_abs_subopt',
                          'anderson_activation_threshold']
         string_fields = []
-        bool_fields = ['with_adaptive_levenberg_marquardt', 'warm_start_first_qp_from_nlp', 'warm_start_first_qp']
+        bool_fields = ['with_adaptive_levenberg_marquardt', 'warm_start_first_qp_from_nlp', 'warm_start_first_qp', 'force_full_step']
 
         # binary constraints: only PARTIAL_CONDENSING_DAQP (other QP solvers exit on these fields)
         if field_ in ['qp_binary_horizon', 'qp_rel_subopt', 'qp_abs_subopt'] and self.ocp.solver_options.qp_solver != 'PARTIAL_CONDENSING_DAQP':
@@ -2601,6 +2604,9 @@ class AcadosOcpSolver:
         if (field_ == 'max_iter' or field_ == 'nlp_solver_max_iter') and value_ > self.ocp.solver_options.nlp_solver_max_iter:
             raise ValueError('AcadosOcpSolver.options_set() cannot increase nlp_solver_max_iter' \
                     f' above initial value {self.ocp.solver_options.nlp_solver_max_iter} (you have {value_})')
+
+        if field_ == 'force_full_step' and value_ and self.ocp.solver_options.nlp_solver_type in ['DDP', 'SQP_RTI']:
+            raise NotImplementedError(f'AcadosOcpSolver.options_set(): force_full_step is not supported for {self.ocp.solver_options.nlp_solver_type} solver.')
 
         if field_ == 'rti_phase':
             if value_ < 0 or value_ > 2:

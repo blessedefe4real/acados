@@ -73,6 +73,7 @@ jobs:
         source ${{ github.workspace }}/acadosenv/bin/activate
         python reset_test.py
         python test_reset_internal_memory.py
+        python test_force_full_step.py
         python static_lib_test.py
         python test_cython_ctypes.py
         python main_test.py
@@ -102,6 +103,7 @@ jobs:
         python sparse_param_test.py
         python regularization_test.py
         python one_sided_constraints_test.py
+        python test_globalization_one_sided_constraints.py
         python test_qpoases_max_dims.py
 
     - name: time varying examples
